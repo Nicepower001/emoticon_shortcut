@@ -31,7 +31,7 @@ module.exports = class EmoticonShortcuts {
             ";blush": "^-^",
             ";brokenheart": "</3",
             ";bruh": "-_-",
-            ";bye": "(T_T)/~~~",
+            ";bye": "(T_T)/",
             ";cat": "=^.^=",
             ";cheer": "\\(^o^)/",
             ";coffee": "c[_]",
