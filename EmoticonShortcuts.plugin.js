@@ -443,8 +443,10 @@ module.exports = class EmoticonShortcuts {
                 font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             }
             .es-hint {
-                padding: 6px 10px 8px; color: var(--text-muted, #a3a6aa); font-size: 12px;
+            	height: 30px;
+                padding: 10px 10px 8px; color: var(--text-muted, #a3a6aa); font-size: 12px;
                 border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 6px;
+                position: sticky; top: -10px; background: var(--background-floating, #111214);
             }
         `);
     }
@@ -631,7 +633,7 @@ module.exports = class EmoticonShortcuts {
         if (!this.popup) return;
         const slotLabel = info && Number.isInteger(info.slotIndex) ? `slot #${info.slotIndex + 1}` : `current token`;
         const visibleCount = Math.min(this.maxVisibleResults, this.matches.length);
-        const hint = `<div class="es-hint">Tab = assign to ${slotLabel} • Enter = send normally • ↑ ↓ = navigate • Mouse wheel = scroll • showing ${visibleCount} of ${this.matches.length}</div>`;
+        const hint = `<div class="es-hint">Tab or Left Mouseclick = assign to ${slotLabel} •  ↑ ↓ or Mouse wheel = navigate • Matches: ${this.matches.length}</div>`;
         const items = this.matches.map(([key, value], index) => {
             const selected = index === this.selectedIndex ? " es-selected" : "";
             return `<div class="es-item${selected}" data-index="${index}"><div class="es-key">${this.escapeHtml(key)}</div><div class="es-value">${this.escapeHtml(value)}</div></div>`;
