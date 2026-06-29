@@ -14,9 +14,11 @@ module.exports = class EmoticonShortcuts {
         this.badge = null;
         this.selectedIndex = 0;
         this.matches = [];
+        this.maxVisibleResults = 10;
         this.currentTokenInfo = null;
         this.boundHandlers = {};
         this.pendingCompletions = [];
+        this.suppressNextClickUpdate = false;
 
         const rawShortcuts = {
             ";aaaa": "（>﹏<)",
@@ -32,6 +34,7 @@ module.exports = class EmoticonShortcuts {
             ";bearhug": "ʕっ•ᴥ•ʔっ",
             ";beer": "( ^_^)／□☆□＼(^_^ )",
             ";beer1": "( ^_^)／",
+            ";bigger": ">",
             ";biggrin": "XD",
             ";bigsmile": "ヽ(・∀・)ﾉ",
             ";bird": "~(˘▾˘~)",
@@ -240,6 +243,7 @@ module.exports = class EmoticonShortcuts {
             ";sleep": "(∪｡∪)｡｡｡zzz",
             ";sleepy": "(-_-) zzz",
             ";sleepy1": "(∪｡∪)｡｡｡zzz",
+            ";smaller": "<",
             ";smile": ":)",
             ";smile1": "(•‿•)",
             ";smirk": "(¬‿¬ )",
@@ -355,10 +359,17 @@ module.exports = class EmoticonShortcuts {
     bindEvents() {
         this.boundHandlers.onInput = () => this.updateSuggestions();
         this.boundHandlers.onKeyDown = (e) => this.handleKeyDown(e);
-        this.boundHandlers.onClick = () => setTimeout(() => this.updateSuggestions(), 0);
+        this.boundHandlers.onClick = () => {
+            if (this.suppressNextClickUpdate) {
+                this.suppressNextClickUpdate = false;
+                return;
+            }
+            setTimeout(() => this.updateSuggestions(), 0);
+        };
         this.boundHandlers.onSelection = () => this.updateSuggestions();
         this.boundHandlers.onFocusIn = () => setTimeout(() => this.updateSuggestions(), 0);
         this.boundHandlers.onResize = () => { this.positionPopup(); this.positionBadge(); };
+        this.boundHandlers.onPopupWheel = (e) => this.handlePopupWheel(e);
 
         document.addEventListener("input", this.boundHandlers.onInput, true);
         document.addEventListener("keydown", this.boundHandlers.onKeyDown, true);
@@ -366,6 +377,7 @@ module.exports = class EmoticonShortcuts {
         document.addEventListener("selectionchange", this.boundHandlers.onSelection, true);
         document.addEventListener("focusin", this.boundHandlers.onFocusIn, true);
         window.addEventListener("resize", this.boundHandlers.onResize, true);
+        if (this.popup) this.popup.addEventListener("wheel", this.boundHandlers.onPopupWheel, {passive: false});
     }
 
     unbindEvents() {
@@ -375,6 +387,7 @@ module.exports = class EmoticonShortcuts {
         document.removeEventListener("selectionchange", this.boundHandlers.onSelection, true);
         document.removeEventListener("focusin", this.boundHandlers.onFocusIn, true);
         window.removeEventListener("resize", this.boundHandlers.onResize, true);
+        if (this.popup && this.boundHandlers.onPopupWheel) this.popup.removeEventListener("wheel", this.boundHandlers.onPopupWheel, {passive: false});
     }
 
     injectStyles() {
@@ -442,12 +455,58 @@ module.exports = class EmoticonShortcuts {
         this.popup.addEventListener("mousedown", (e) => {
             const item = e.target.closest(".es-item");
             if (!item) return;
+            this.suppressNextClickUpdate = true;
             e.preventDefault();
+            e.stopPropagation();
             this.selectedIndex = Number(item.dataset.index) || 0;
             this.acceptSuggestion();
         });
+        this.popup.addEventListener("mousemove", (e) => {
+            const item = e.target.closest(".es-item");
+            if (!item) return;
+            const nextIndex = Number(item.dataset.index);
+            if (Number.isNaN(nextIndex) || nextIndex === this.selectedIndex) return;
+            this.selectedIndex = nextIndex;
+            this.updateSelectedItem(false);
+        });
         document.body.appendChild(this.popup);
     }
+
+    handlePopupWheel(e) {
+        if (!this.popup || this.popup.classList.contains("es-hidden")) return;
+        if (this.popup.scrollHeight <= this.popup.clientHeight) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.popup.scrollTop += e.deltaY;
+    }
+
+    updatePopupMaxHeight() {
+        if (!this.popup) return;
+        const firstItem = this.popup.querySelector(".es-item");
+        if (!firstItem) return;
+        const hint = this.popup.querySelector(".es-hint");
+        const popupStyle = getComputedStyle(this.popup);
+        const hintStyle = hint ? getComputedStyle(hint) : null;
+        const paddingTop = parseFloat(popupStyle.paddingTop) || 0;
+        const paddingBottom = parseFloat(popupStyle.paddingBottom) || 0;
+        const borderTop = parseFloat(popupStyle.borderTopWidth) || 0;
+        const borderBottom = parseFloat(popupStyle.borderBottomWidth) || 0;
+        const hintHeight = hint ? hint.offsetHeight + (parseFloat(hintStyle.marginBottom) || 0) : 0;
+        const itemHeight = firstItem.offsetHeight;
+        const visibleCount = Math.min(this.maxVisibleResults, this.matches.length);
+        const maxHeight = Math.ceil(paddingTop + paddingBottom + borderTop + borderBottom + hintHeight + (itemHeight * visibleCount));
+        this.popup.style.maxHeight = `${maxHeight}px`;
+    }
+
+    updateSelectedItem(ensureVisible = true) {
+        if (!this.popup) return;
+        const items = this.popup.querySelectorAll(".es-item");
+        items.forEach((item, index) => item.classList.toggle("es-selected", index === this.selectedIndex));
+        if (!ensureVisible) return;
+        const selected = this.popup.querySelector(`.es-item[data-index="${this.selectedIndex}"]`);
+        if (selected) selected.scrollIntoView({block: "nearest"});
+    }
+
 
     removePopup() {
         if (this.popup && this.popup.parentNode) this.popup.parentNode.removeChild(this.popup);
@@ -470,13 +529,16 @@ module.exports = class EmoticonShortcuts {
     showPopup() {
         if (!this.popup) return;
         this.popup.classList.remove("es-hidden");
+        this.updatePopupMaxHeight();
         this.positionPopup();
     }
 
     hidePopup() {
         if (!this.popup) return;
         this.popup.classList.add("es-hidden");
+        this.popup.scrollTop = 0;
         this.matches = [];
+        this.selectedIndex = 0;
         this.currentTokenInfo = null;
     }
 
@@ -552,8 +614,7 @@ module.exports = class EmoticonShortcuts {
         this.currentTokenInfo = info;
         const tokenLower = info.token.toLowerCase();
         const list = Object.entries(this.shortcuts)
-            .filter(([key]) => key.toLowerCase().startsWith(tokenLower))
-            .slice(0, 10);
+            .filter(([key]) => key.toLowerCase().startsWith(tokenLower));
 
         if (!list.length) {
             this.hidePopup();
@@ -561,7 +622,7 @@ module.exports = class EmoticonShortcuts {
         }
 
         this.matches = list;
-        this.selectedIndex = Math.min(this.selectedIndex, list.length - 1);
+        this.selectedIndex = Math.min(Math.max(this.selectedIndex, 0), list.length - 1);
         this.renderPopup(info);
         this.showPopup();
     }
@@ -569,12 +630,16 @@ module.exports = class EmoticonShortcuts {
     renderPopup(info) {
         if (!this.popup) return;
         const slotLabel = info && Number.isInteger(info.slotIndex) ? `slot #${info.slotIndex + 1}` : `current token`;
-        const hint = `<div class="es-hint">Tab = assign to ${slotLabel} • Enter = send normally • ↑ ↓ = navigate • ${this.matches.length} result${this.matches.length === 1 ? "" : "s"}</div>`;
+        const visibleCount = Math.min(this.maxVisibleResults, this.matches.length);
+        const hint = `<div class="es-hint">Tab = assign to ${slotLabel} • Enter = send normally • ↑ ↓ = navigate • Mouse wheel = scroll • showing ${visibleCount} of ${this.matches.length}</div>`;
         const items = this.matches.map(([key, value], index) => {
             const selected = index === this.selectedIndex ? " es-selected" : "";
             return `<div class="es-item${selected}" data-index="${index}"><div class="es-key">${this.escapeHtml(key)}</div><div class="es-value">${this.escapeHtml(value)}</div></div>`;
         }).join("");
         this.popup.innerHTML = hint + items;
+        this.popup.classList.remove("es-hidden");
+        this.updatePopupMaxHeight();
+        this.updateSelectedItem(false);
         this.positionPopup();
     }
 
@@ -592,12 +657,12 @@ module.exports = class EmoticonShortcuts {
             case "ArrowDown":
                 e.preventDefault();
                 this.selectedIndex = (this.selectedIndex + 1) % this.matches.length;
-                this.renderPopup(this.currentTokenInfo);
+                this.updateSelectedItem();
                 break;
             case "ArrowUp":
                 e.preventDefault();
                 this.selectedIndex = (this.selectedIndex - 1 + this.matches.length) % this.matches.length;
-                this.renderPopup(this.currentTokenInfo);
+                this.updateSelectedItem();
                 break;
             case "Tab":
                 e.preventDefault();
