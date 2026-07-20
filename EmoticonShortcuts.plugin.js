@@ -1,6 +1,6 @@
 /**
  * @name EmoticonShortcuts
- * @version 2.4.0
+ * @version 2.5.0
  * @author Nicepower001
  * @description Adds shortcuts... Intended for Emoticons.
  * @source local
@@ -21,6 +21,19 @@ module.exports = class EmoticonShortcuts {
         this.suppressNextClickUpdate = false;
 
         const rawShortcuts = {
+            ";ss": "ß",
+            ";Oe": "Ö",
+            ";oE": "Ö",
+            ";OE": "Ö",
+            ";oe": "ö",
+            ";Ae": "Ä",
+            ";aE": "Ä",
+            ";AE": "Ä",
+            ";ae": "ä",
+            ";uE": "Ü",
+            ";UE": "Ü",
+            ";Ue": "Ü",
+            ";ue": "ü",
             ";aaaa": "（>﹏<)",
             ";afk": "┐(￣ヮ￣)┌",
             ";alien": "<(*_*)>",
